@@ -62,6 +62,53 @@ final class HudPanel extends JPanel {
         g.dispose();
     }
 
+    static final class RecentButton extends JButton {
+        private static final Color RED = new Color(0xFF425F);
+        private boolean empty;
+
+        RecentButton() {
+            super("RECENTI ▾");
+            setFont(new Font(Font.MONOSPACED, Font.BOLD, 14));
+            setBackground(INK);
+            setForeground(CYAN);
+            setPreferredSize(new Dimension(122, 42));
+        }
+
+        void setEmpty(boolean empty) {
+            this.empty = empty;
+            setEnabled(!empty);
+            setToolTipText(empty ? "Nessun indirizzo recente" : "Ultimi indirizzi salvati su questo dispositivo");
+            setBorderPainted(!empty);
+            repaint();
+        }
+
+        @Override protected void paintComponent(Graphics graphics) {
+            if (!empty) {
+                super.paintComponent(graphics);
+                return;
+            }
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = getWidth(), h = getHeight(), y = h / 2;
+            g.setColor(INK);
+            g.fillRect(0, 0, w, h);
+            Polygon frame = new Polygon(new int[]{1, w-10, w-2, w-2, 10, 1},
+                    new int[]{1, 1, 9, h-2, h-2, h-11}, 6);
+            g.setColor(new Color(0x320F20));
+            g.fillPolygon(frame);
+            g.setColor(RED);
+            g.drawPolygon(frame);
+            g.setStroke(new BasicStroke(2));
+            g.drawOval(14, y-9, 18, 18);
+            g.drawLine(17, y-6, 29, y+6);
+            g.drawString("RECENTI", 43, y + (g.getFontMetrics().getAscent()
+                    - g.getFontMetrics().getDescent()) / 2);
+            for (int x = w-26; x < w-8; x += 6)
+                g.drawLine(x, h-5, x+3, h-9);
+            g.dispose();
+        }
+    }
+
     static class Command extends JButton {
         Command() {
             super("AVVIA MONITORAGGIO");

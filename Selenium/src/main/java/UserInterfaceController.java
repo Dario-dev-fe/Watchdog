@@ -21,6 +21,8 @@ public class UserInterfaceController {
     private final JLabel status = label("■  IN ATTESA", 13, MUTED);
     private final JLabel message = label(HINT, 14, MUTED);
     private final JButton action = new HudPanel.Command();
+    private final RecentUrls history = new RecentUrls(java.util.prefs.Preferences.userRoot().node("watchdog"));
+    private final HudPanel.RecentButton recent = new HudPanel.RecentButton();
     private boolean running;
     private boolean closing;
 
@@ -58,7 +60,13 @@ public class UserInterfaceController {
         address.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(HudPanel.CYAN),
                 BorderFactory.createEmptyBorder(13, 14, 13, 14)));
-        form.add(address, BorderLayout.CENTER);
+        JPanel input = new JPanel(new BorderLayout(8, 0));
+        input.setOpaque(false);
+        input.add(address, BorderLayout.CENTER);
+        recent.setEmpty(history.entries().isEmpty());
+        recent.addActionListener(e -> showHistory());
+        input.add(recent, BorderLayout.EAST);
+        form.add(input, BorderLayout.CENTER);
         form.add(message, BorderLayout.SOUTH);
         JPanel body = new JPanel(new BorderLayout());
         body.setOpaque(false);
@@ -90,6 +98,31 @@ public class UserInterfaceController {
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
         address.requestFocusInWindow();
+    }
+
+    private void showHistory() {
+        JPopupMenu menu = new JPopupMenu();
+        menu.setBackground(HudPanel.INK);
+        for (String url : history.entries()) {
+            JMenuItem item = menu.add(url);
+            item.setPreferredSize(new Dimension(address.getWidth(), 30));
+            item.setBackground(HudPanel.INK);
+            item.setForeground(Color.WHITE);
+            item.setToolTipText(url);
+            item.addActionListener(e -> {
+                address.setText(url);
+                address.requestFocusInWindow();
+            });
+        }
+        menu.addSeparator();
+        JMenuItem clear = menu.add("Cancella cronologia");
+        clear.setBackground(HudPanel.INK);
+        clear.setForeground(HudPanel.CORAL);
+        clear.addActionListener(e -> {
+            history.clear();
+            recent.setEmpty(true);
+        });
+        menu.show(address, 0, address.getHeight());
     }
 
     private static JLabel label(String text, int size, Color color) {
@@ -126,7 +159,12 @@ public class UserInterfaceController {
             address.requestFocusInWindow();
             return;
         }
-        if (start) address.setText(url);
+        if (start) {
+            address.setText(url);
+            history.remember(url);
+            recent.setEmpty(false);
+        }
+        recent.setEnabled(false);
         action.setEnabled(false);
         address.setEditable(false);
         showState(start ? "Avvio…" : "Arresto…", start ? "Apertura della pagina…" : "Chiusura di Chrome…", MUTED);
@@ -157,6 +195,7 @@ public class UserInterfaceController {
                 action.setText(running ? "FERMA MONITORAGGIO" : "AVVIA MONITORAGGIO");
                 action.setBackground(running ? HudPanel.CORAL : HudPanel.CYAN);
                 address.setEditable(!running);
+                recent.setEnabled(!running && !history.entries().isEmpty());
                 if (closing) {
                     if (running) changeSession(frame, false);
                     else frame.dispose();
