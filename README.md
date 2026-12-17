@@ -4,12 +4,12 @@ Una applicazione Java che utilizza Selenium WebDriver per monitorare e controlla
 
 ## Scarica e avvia
 
-[Note di rilascio di Watchdog 1.0.0](https://github.com/Dario-dev-fe/Watchdog/releases/tag/v1.0.0)
+[Note di rilascio di Watchdog 1.1.0](https://github.com/Dario-dev-fe/Watchdog/releases/tag/v1.1.0)
 
-[![Scarica Watchdog.jar](https://img.shields.io/badge/Scarica-Watchdog.jar-84F5FA?style=for-the-badge&logo=github)](https://raw.githubusercontent.com/Dario-dev-fe/Watchdog/263f7f7c88d0180ab30fd7ca89df18e27140fd7c/Watchdog.jar)
+[![Scarica Watchdog.jar](https://img.shields.io/badge/Scarica-Watchdog.jar-84F5FA?style=for-the-badge&logo=github)](https://raw.githubusercontent.com/Dario-dev-fe/Watchdog/5f5d0a3be54da04900f3de99ed17b9b5ea5a9c70/Watchdog.jar)
 
 Per usare Watchdog servono **Java 25 o superiore** e **Google Chrome** aggiornato.
-Scarica [Watchdog.jar](https://raw.githubusercontent.com/Dario-dev-fe/Watchdog/263f7f7c88d0180ab30fd7ca89df18e27140fd7c/Watchdog.jar), apri il terminale nella cartella del download ed esegui
+Scarica [Watchdog.jar](https://raw.githubusercontent.com/Dario-dev-fe/Watchdog/5f5d0a3be54da04900f3de99ed17b9b5ea5a9c70/Watchdog.jar), apri il terminale nella cartella del download ed esegui
 
 ```bash
 java -jar Watchdog.jar
