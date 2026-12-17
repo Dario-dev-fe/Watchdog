@@ -2,6 +2,21 @@
 
 Una applicazione Java che utilizza Selenium WebDriver per monitorare e controllare automaticamente un browser Chrome, con un'interfaccia utente Swing per gestire l'automazione.
 
+## Scarica e avvia
+
+[Note di rilascio di Watchdog 1.0.0](https://github.com/Dario-dev-fe/Watchdog/releases/tag/v1.0.0)
+
+[![Scarica Watchdog.jar](https://img.shields.io/badge/Scarica-Watchdog.jar-84F5FA?style=for-the-badge&logo=github)](https://raw.githubusercontent.com/Dario-dev-fe/Watchdog/263f7f7c88d0180ab30fd7ca89df18e27140fd7c/Watchdog.jar)
+
+Per usare Watchdog servono **Java 25 o superiore** e **Google Chrome** aggiornato.
+Scarica [Watchdog.jar](https://raw.githubusercontent.com/Dario-dev-fe/Watchdog/263f7f7c88d0180ab30fd7ca89df18e27140fd7c/Watchdog.jar), apri il terminale nella cartella del download ed esegui
+
+```bash
+java -jar Watchdog.jar
+```
+
+Inserisci l'indirizzo e premi **Avvia monitoraggio**. Watchdog chiude tutte le schede e le finestre secondarie nella sessione di Chrome che avvia.
+
 ## Funzionalità
 
 - **Automazione Web**: Avvia un'istanza di Chrome e naviga a un URL specificato
@@ -9,19 +24,19 @@ Una applicazione Java che utilizza Selenium WebDriver per monitorare e controlla
 - **Interfaccia Utente**: UI Swing con tema scuro personalizzato per controllare start/stop dell'automazione
 - **Thread Sicuro**: Gestione thread-safe delle operazioni di automazione
 
-## Prerequisiti
+## Prerequisiti per compilare dai sorgenti
 
-Prima di eseguire il progetto, assicurati di avere installato:
+Per compilare il progetto installa i seguenti strumenti.
 
 - **Java JDK 25** o superiore
 - **Apache Maven 3.6+**
 - **Google Chrome** (versione recente)
 
-## Installazione e Setup
+## Compilazione dai sorgenti
 
 1. **Clona il repository**:
    ```bash
-   git clone https://github.com/tuo-username/Watchdog.git
+   git clone https://github.com/Dario-dev-fe/Watchdog.git
    cd Watchdog/Selenium
    ```
 
