@@ -43,11 +43,10 @@ Prima di eseguire il progetto, assicurati di avere installato:
    ```
 
 2. **Interfaccia Utente**:
-   - Nella finestra "WATCHDOG CONTROL" vedrai un campo di testo con un URL predefinito
-   - Modifica l'URL se necessario 
-   - Premi il pulsante **START** per avviare l'automazione
+   - Inserisci un indirizzo HTTP o HTTPS nel campo vuoto. Se ometti il protocollo, Watchdog usa HTTPS.
+   - Premi **Avvia monitoraggio** o Invio.
    - Chrome si aprirà automaticamente e inizierà il monitoraggio
-   - Premi **STOP** per fermare l'automazione e chiudere il browser
+   - Premi **Ferma monitoraggio** per fermare l'automazione e chiudere il browser
 
 ## Come Funziona
 
@@ -79,8 +78,8 @@ Il thread di monitoraggio:
 - Utilizza Selenium WebDriver 4.35.0
 - Supporta solo Chrome come browser
 - L'automazione è thread-safe con AtomicBoolean
-- L'UI utilizza un font personalizzato (HACKED.ttf) per il tema cyberpunk
-- Timeout implicito di 10 secondi per le operazioni WebDriver
+- Interfaccia scura con messaggi di stato ed errori in italiano
+- Timeout di 30 secondi per il caricamento della pagina
 
 ## Troubleshooting
 

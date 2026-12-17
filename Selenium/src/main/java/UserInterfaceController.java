@@ -1,229 +1,188 @@
+import org.openqa.selenium.TimeoutException;
+import org.openqa.selenium.NoSuchWindowException;
+import org.openqa.selenium.NoSuchSessionException;
+import org.openqa.selenium.SessionNotCreatedException;
+import org.openqa.selenium.InsecureCertificateException;
+import org.openqa.selenium.remote.NoSuchDriverException;
+
 import javax.swing.*;
-import javax.swing.border.Border;
 import java.awt.*;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import java.io.InputStream;
-import java.awt.font.TextAttribute;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.net.URI;
+import java.util.concurrent.ExecutionException;
 
 public class UserInterfaceController {
+    private static final Color MUTED = new Color(0xAED9DF);
+    private static final String HINT = "Se ometti il protocollo, Watchdog usa HTTPS.";
 
-    private static final Color BG_BLACK = new Color(10, 10, 10);
-    private static final Color PANEL_BLACK = new Color(18, 18, 18);
-    private static final Color ACCENT_YELLOW = new Color(255, 214, 10);
-    private static final Color TEXT_SOFT = new Color(240, 240, 240);
-    private static final String CUSTOM_FONT_RESOURCE = "/fonts/HACKED.ttf";
+    private final DriverService service;
+    private final JTextField address = new JTextField();
+    private final JLabel status = label("■  IN ATTESA", 13, MUTED);
+    private final JLabel message = label(HINT, 14, MUTED);
+    private final JButton action = new HudPanel.Command();
+    private boolean running;
+    private boolean closing;
 
-    private final DriverService driverService;
-
-    public UserInterfaceController(DriverService driverService) {
-        this.driverService = driverService;
+    public UserInterfaceController(DriverService service) {
+        this.service = service;
     }
 
     public void createAndShowUI() {
-        Font uiBase = loadUiFont();
-
         JFrame frame = new JFrame("WATCHDOG CONTROL");
-        frame.setMinimumSize(new Dimension(600, 300));
-        frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-        frame.getContentPane().setBackground(BG_BLACK);
+        frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+        JPanel root = new HudPanel();
+        JPanel header = new JPanel(new BorderLayout(0, 8));
+        header.setOpaque(false);
+        JLabel title = label("WATCHDOG", 48, HudPanel.CYAN);
+        title.setFont(HudPanel.displayFont());
+        title.setBorder(BorderFactory.createEmptyBorder(0, 72, 0, 0));
+        header.add(title, BorderLayout.WEST);
+        status.setFont(new Font(Font.MONOSPACED, Font.BOLD, 15));
+        status.setBorder(BorderFactory.createEmptyBorder(0, 16, 0, 0));
+        header.add(status, BorderLayout.EAST);
+        header.add(label("Mantieni aperta la pagina e chiudi automaticamente i popup.", 15, MUTED),
+                BorderLayout.SOUTH);
+        root.add(header, BorderLayout.NORTH);
 
-        JTextField urlField = new JTextField("https://www.animeunity.so/", 30);
-        JButton startButton = new NeonButton("START");
-        JButton stopButton = new NeonButton("STOP");
-        stopButton.setVisible(false);
+        JPanel form = new JPanel(new BorderLayout(0, 10));
+        form.setOpaque(false);
+        JLabel caption = label("01   /   INDIRIZZO WEB", 15, HudPanel.CORAL);
+        caption.setFont(new Font(Font.MONOSPACED, Font.BOLD, 15));
+        caption.setLabelFor(address);
+        form.add(caption, BorderLayout.NORTH);
+        address.setBackground(HudPanel.INK);
+        address.setForeground(Color.WHITE);
+        address.setCaretColor(HudPanel.CYAN);
+        address.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 17));
+        address.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(HudPanel.CYAN),
+                BorderFactory.createEmptyBorder(13, 14, 13, 14)));
+        form.add(address, BorderLayout.CENTER);
+        form.add(message, BorderLayout.SOUTH);
+        JPanel body = new JPanel(new BorderLayout());
+        body.setOpaque(false);
+        body.add(form, BorderLayout.NORTH);
+        root.add(body, BorderLayout.CENTER);
 
-        JLabel statusLabel = new JLabel("STATUS: STOPPED");
-        JLabel urlLabel = new JLabel("URL TARGET");
-
-        urlLabel.setForeground(ACCENT_YELLOW);
-        urlLabel.setFont(withTracking(uiBase.deriveFont(Font.BOLD, 16f), 0.08f));
-        urlLabel.setHorizontalAlignment(SwingConstants.LEFT);
-
-        statusLabel.setForeground(TEXT_SOFT);
-        statusLabel.setFont(withTracking(uiBase.deriveFont(Font.PLAIN, 18f), 0.06f));
-        statusLabel.setHorizontalAlignment(SwingConstants.LEFT);
-
-        styleTextField(urlField, uiBase);
-        styleButton(startButton, uiBase);
-        styleButton(stopButton, uiBase);
-
-        startButton.addActionListener(e -> {
-            String url = urlField.getText() == null ? "" : urlField.getText().trim();
-            if (url.isEmpty()) {
-                JOptionPane.showMessageDialog(frame, "INSERT VALID URL", "Errore", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-            if (!url.startsWith("http://") && !url.startsWith("https://")) {
-                url = "https://" + url;
-                urlField.setText(url);
-            }
-
-            try {
-                driverService.startAutomation(url);
-                statusLabel.setText("ON RUNNING");
-                statusLabel.setForeground(ACCENT_YELLOW);
-                startButton.setVisible(false);
-                stopButton.setVisible(true);
-            } catch (Exception ex) {
-                driverService.stopAutomation();
-                statusLabel.setText("ERROR");
-                statusLabel.setForeground(new Color(255, 90, 90));
-                startButton.setVisible(true);
-                stopButton.setVisible(false);
-                JOptionPane.showMessageDialog(frame, "Avvio fallito: " + ex.getMessage(), "Errore", JOptionPane.ERROR_MESSAGE);
+        action.addActionListener(e -> changeSession(frame, !running));
+        root.add(action, BorderLayout.SOUTH);
+        frame.setContentPane(root);
+        frame.getRootPane().setDefaultButton(action);
+        frame.addWindowListener(new WindowAdapter() {
+            @Override public void windowClosing(WindowEvent e) {
+                closing = true;
+                if (action.isEnabled()) changeSession(frame, false);
             }
         });
-
-        stopButton.addActionListener(e -> {
-            driverService.stopAutomation();
-            statusLabel.setText("STATUS: STOPPED");
-            statusLabel.setForeground(TEXT_SOFT);
-            startButton.setVisible(true);
-            stopButton.setVisible(false);
+        Timer monitor = new Timer(500, e -> {
+            if (running && action.isEnabled() && service.getFailure() != null)
+                changeSession(frame, false);
         });
-
-        JPanel controls = new JPanel(new GridBagLayout());
-        controls.setBackground(PANEL_BLACK);
-        controls.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(8, 8, 8, 8);
-        c.fill = GridBagConstraints.HORIZONTAL;
-
-        c.gridx = 0;
-        c.gridy = 0;
-        c.weightx = 0;
-        c.gridwidth = 2;
-        c.anchor = GridBagConstraints.WEST;
-        controls.add(urlLabel, c);
-
-        c.gridy = 1;
-        c.gridx = 0;
-        c.gridwidth = 2;
-        c.weightx = 1;
-        controls.add(urlField, c);
-
-        c.gridy = 2;
-        c.gridwidth = 1;
-        c.weightx = 0.5;
-        c.fill = GridBagConstraints.NONE;
-        c.anchor = GridBagConstraints.CENTER;
-
-        c.gridx = 0;
-        controls.add(startButton, c);
-
-        c.gridx = 1;
-        controls.add(stopButton, c);
-
-        JPanel wrapper = new JPanel(new BorderLayout(0, 12));
-        wrapper.setBackground(BG_BLACK);
-        wrapper.setBorder(BorderFactory.createEmptyBorder(16, 16, 12, 16));
-
-        wrapper.add(controls, BorderLayout.CENTER);
-        wrapper.add(statusLabel, BorderLayout.SOUTH);
-
-        frame.setLayout(new BorderLayout());
-        frame.add(wrapper, BorderLayout.CENTER);
-        frame.setSize(560, 250);
+        frame.addWindowListener(new WindowAdapter() {
+            @Override public void windowClosed(WindowEvent e) {
+                monitor.stop();
+            }
+        });
+        monitor.start();
+        frame.pack();
+        frame.setMinimumSize(new Dimension(Math.max(760, frame.getWidth()), frame.getHeight()));
         frame.setLocationRelativeTo(null);
-
-        frame.addWindowListener(new java.awt.event.WindowAdapter() {
-            @Override
-            public void windowClosing(java.awt.event.WindowEvent e) {
-                driverService.stopAutomation();
-            }
-        });
-
         frame.setVisible(true);
+        address.requestFocusInWindow();
     }
 
-    private static void styleTextField(JTextField field, Font uiBase) {
-        field.setBackground(BG_BLACK);
-        field.setForeground(TEXT_SOFT);
-        field.setCaretColor(ACCENT_YELLOW);
-        field.setSelectionColor(new Color(255, 214, 10, 90));
-        field.setSelectedTextColor(TEXT_SOFT);
-        field.setFont(withTracking(uiBase.deriveFont(Font.PLAIN, 24f), 0.06f));
-        Border border = BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ACCENT_YELLOW, 1),
-                BorderFactory.createEmptyBorder(10, 12, 10, 12)
-        );
-        field.setBorder(border);
+    private static JLabel label(String text, int size, Color color) {
+        JLabel label = new JLabel(text);
+        label.setForeground(color);
+        label.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, size));
+        return label;
     }
 
-    private static void styleButton(JButton button, Font uiBase) {
-        button.setBackground(new Color(0, 0, 0, 0));
-        button.setForeground(new Color(255, 230, 120));
-        button.setFocusPainted(false);
-        button.setContentAreaFilled(false);
-        button.setOpaque(false);
-        button.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        button.setFont(withTracking(uiBase.deriveFont(Font.BOLD, 34f), 0.09f));
-        button.setPreferredSize(new Dimension(170, 72));
-        button.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseEntered(MouseEvent e) {
-                if (button.isEnabled()) {
-                    button.setForeground(new Color(255, 250, 180));
+    static String normalize(String input) {
+        String url = input.strip();
+        if (url.isEmpty()) throw new IllegalArgumentException("Inserisci l’indirizzo della pagina da monitorare.");
+        if (!url.contains("://")) url = "https://" + url;
+        URI uri;
+        try {
+            uri = URI.create(url);
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Controlla l’indirizzo ed elimina eventuali spazi.");
+        }
+        if (!"https".equalsIgnoreCase(uri.getScheme()) && !"http".equalsIgnoreCase(uri.getScheme()))
+            throw new IllegalArgumentException("Usa un indirizzo HTTP o HTTPS.");
+        if (uri.getHost() == null || uri.getUserInfo() != null || uri.getPort() > 65535
+                || uri.getPort() == 0 || uri.getRawAuthority().endsWith(":"))
+            throw new IllegalArgumentException("Controlla il dominio e la porta. Esempio: esempio.it");
+        return url;
+    }
+
+    private void changeSession(JFrame frame, boolean start) {
+        String url;
+        try {
+            url = start ? normalize(address.getText()) : "";
+        } catch (IllegalArgumentException error) {
+            showState("Da correggere", error.getMessage(), HudPanel.CORAL);
+            address.requestFocusInWindow();
+            return;
+        }
+        if (start) address.setText(url);
+        action.setEnabled(false);
+        address.setEditable(false);
+        showState(start ? "Avvio…" : "Arresto…", start ? "Apertura della pagina…" : "Chiusura di Chrome…", MUTED);
+        new SwingWorker<Void, Void>() {
+            @Override protected Void doInBackground() {
+                if (start) service.startAutomation(url);
+                else service.stopAutomation();
+                return null;
+            }
+
+            @Override protected void done() {
+                running = false;
+                try {
+                    get();
+                    running = start;
+                    if (running) showState("Attivo", "Watchdog chiude le nuove finestre e schede.", HudPanel.CYAN);
+                    else if (service.getFailure() != null)
+                        showState("Interrotto", "Connessione a Chrome persa. Riavvia il monitoraggio.", HudPanel.CORAL);
+                    else showState("In attesa", HINT, MUTED);
+                } catch (ExecutionException ex) {
+                    showState("Errore", start ? explain(ex.getCause())
+                            : "Chiusura non riuscita. Chiudi Chrome manualmente.", HudPanel.CORAL);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    showState("Interrotto", "Operazione interrotta. Riprova.", HudPanel.CORAL);
                 }
+                action.setEnabled(true);
+                action.setText(running ? "FERMA MONITORAGGIO" : "AVVIA MONITORAGGIO");
+                action.setBackground(running ? HudPanel.CORAL : HudPanel.CYAN);
+                address.setEditable(!running);
+                if (closing) {
+                    if (running) changeSession(frame, false);
+                    else frame.dispose();
+                } else if (!running) address.requestFocusInWindow();
             }
-
-            @Override
-            public void mouseExited(MouseEvent e) {
-                button.setForeground(button.isEnabled() ? new Color(255, 230, 120) : new Color(130, 130, 130));
-            }
-        });
-        button.setForeground(button.isEnabled() ? new Color(255, 230, 120) : new Color(130, 130, 130));
+        }.execute();
     }
 
-    private static Font loadUiFont() {
-        try (InputStream fontStream = UserInterfaceController.class.getResourceAsStream(CUSTOM_FONT_RESOURCE)) {
-            if (fontStream != null) {
-                Font custom = Font.createFont(Font.TRUETYPE_FONT, fontStream);
-                GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(custom);
-                return custom.deriveFont(Font.PLAIN, 13f);
-            }
-        } catch (Exception ignored) {
-        }
-        return new Font("Segoe UI", Font.PLAIN, 13);
+    private void showState(String state, String detail, Color color) {
+        status.setText("■  " + state.toUpperCase(java.util.Locale.ITALIAN));
+        status.setForeground(color);
+        message.setText(detail);
+        message.setForeground(color);
     }
 
-    private static Font withTracking(Font base, float tracking) {
-        return base.deriveFont(java.util.Map.of(TextAttribute.TRACKING, tracking));
-    }
-
-    private static class NeonButton extends JButton {
-        private NeonButton(String text) {
-            super(text);
-            setRolloverEnabled(true);
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-
-            String text = getText();
-            FontMetrics fm = g2.getFontMetrics(getFont());
-            int x = (getWidth() - fm.stringWidth(text)) / 2;
-            int y = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
-
-            Color glow = isEnabled()
-                    ? (getModel().isRollover() ? new Color(255, 214, 10, 210) : new Color(255, 214, 10, 150))
-                    : new Color(120, 120, 120, 120);
-            Color core = isEnabled()
-                    ? (getModel().isRollover() ? new Color(255, 252, 200) : new Color(255, 235, 140))
-                    : new Color(145, 145, 145);
-
-            for (int i = 6; i >= 2; i--) {
-                g2.setColor(new Color(glow.getRed(), glow.getGreen(), glow.getBlue(), Math.max(18, glow.getAlpha() / (i + 1))));
-                g2.drawString(text, x - 1, y + i / 3);
-                g2.drawString(text, x + 1, y + i / 3);
-            }
-            g2.setColor(core);
-            g2.drawString(text, x, y);
-            g2.dispose();
-        }
+    static String explain(Throwable cause) {
+        if (cause instanceof NoSuchDriverException || cause instanceof SessionNotCreatedException)
+            return "Avvio fallito. Verifica che Chrome e ChromeDriver siano compatibili.";
+        if (cause instanceof TimeoutException)
+            return "La pagina non risponde. Controlla la connessione e riprova.";
+        if (cause instanceof InsecureCertificateException)
+            return "Certificato del sito non valido. Verifica l’indirizzo.";
+        if (cause instanceof NoSuchWindowException || cause instanceof NoSuchSessionException)
+            return "Chrome è stato chiuso. Riavvia il monitoraggio.";
+        if (String.valueOf(cause.getMessage()).contains("net::ERR_"))
+            return "Sito irraggiungibile. Controlla l’indirizzo e la connessione.";
+        return "Impossibile avviare il monitoraggio. Verifica Chrome e riprova.";
     }
 }
